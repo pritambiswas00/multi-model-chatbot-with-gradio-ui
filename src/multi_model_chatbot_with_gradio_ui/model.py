@@ -1,17 +1,34 @@
 """Model client setup for the multi-model chatbot."""
+from dataclasses import dataclass
+from enum import Enum
 from anthropic import Anthropic
+from google import genai
 from multi_model_chatbot_with_gradio_ui.config import Config
 
-def initialize_model_client(config: Config) -> Anthropic:
-    """Create the Anthropic client used to talk to the model.
+class Provider(Enum):
+    """The model providers the user can choose from in the UI."""
+    ANTHROPIC = "anthropic"
+    GEMINI = "gemini"
+
+@dataclass(frozen=True)
+class ModelClients:
+    """One configured client per provider."""
+    anthropic: Anthropic
+    gemini: genai.Client
+
+def initialize_model_client(config: Config) -> ModelClients:
+    """Create the Anthropic and Gemini clients.
 
     Args:
-        config: Application configuration providing ``anthropic_api_key``.
+        config: Application configuration providing both API keys.
 
     Returns:
-        An ``Anthropic`` client authenticated with the configured API key.
-        The key is not validated here; an invalid key fails on the first request.
+        ``ModelClients`` holding both clients. Keys are not validated here;
+        an invalid key fails on the first request to that provider.
     """
-    client = Anthropic(api_key=config.anthropic_api_key)
-    print("Anthropic Instance initialized successfully.")
-    return client
+    clients = ModelClients(
+        anthropic=Anthropic(api_key=config.anthropic_api_key),
+        gemini=genai.Client(api_key=config.gemini_api_key)
+    )
+    print("Anthropic and Gemini clients initialized successfully.")
+    return clients
