@@ -1,6 +1,11 @@
-"""Application configuration loaded from the environment."""
+"""Application configuration loaded from the environment.
+
+Settings come from environment variables or a ``.env`` file in the working
+directory, and are validated with pydantic. ``load_config`` reports problems
+as an ``Error`` value instead of raising.
+"""
 from expression import Error, Ok, Result
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,8 +18,8 @@ class Config(BaseSettings):
     """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_file_encoding="utf-8")
-    anthropic_api_key: str = Field(description="API key for Anthropic", pattern=r"^sk-ant.*$")
-    gemini_api_key: str = Field(description="API key for Gemini", pattern=r"^AQ.*$")
+    anthropic_api_key: SecretStr = Field(description="API key for Anthropic", pattern=r"^sk-ant.*$")
+    gemini_api_key: SecretStr = Field(description="API key for Gemini", pattern=r"^AQ.*$")
 
 
 def load_config() -> Result[Config, str]:
