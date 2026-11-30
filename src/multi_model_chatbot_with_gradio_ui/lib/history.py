@@ -24,27 +24,33 @@ class ChatHistory(TypedDict):
         options: Gradio options; unused.
     """
     role: Literal["user", "assistant"]
-    content: ChatContent
+    content: str | ChatContent | list[ChatContent]
     metadata: None
     options: None  
 
-def _content_to_text(content: ChatContent) -> str:
+def content_to_text(content: str | ChatContent | list[ChatContent]) -> str:
     """Extract plain text from a Gradio message's content.
+
+    Gradio may send the content as a plain string, a single part, or a list of
+    parts.
 
     Args:
         content: The content of one history entry.
 
     Returns:
-        The text if ``content`` is of type ``"text"``, otherwise an empty
-        string (files and components are dropped).
+        The text parts joined together; files and components are dropped.
     """
-    print(content, "Content")
     match content:
-        case { "type": "text" }:
-            print(content, "Content")
+        case str():
+            return content
+        case list():
+            return "".join(content_to_text(part) for part in content)
+        case {"type": "text"}:
             return content.get("text", "")
         case _:
             return ""
+
+
 def normalize_history(raw_history: list[ChatHistory]) -> Iterable[MessageParam]:
     """Convert Gradio chat history into Anthropic ``MessageParam`` items.
 
@@ -64,7 +70,7 @@ def normalize_history(raw_history: list[ChatHistory]) -> Iterable[MessageParam]:
     for item in raw_history:
         match item:
             case { "role": "user" | "assistant", "content": content }:
-                text = _content_to_text(content)
+                text = content_to_text(content)
                 if text.strip():
                     messages.append({"role": "user", "content": [{"type": "text", "text": text}]})
             case _:

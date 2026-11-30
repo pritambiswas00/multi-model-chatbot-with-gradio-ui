@@ -11,7 +11,7 @@ from anthropic import (
 from anthropic.types import Message, MessageParam, ToolResultBlockParam
 from expression import Error, Ok, Result
 
-from multi_model_chatbot_with_gradio_ui.lib.history import ChatHistory
+from multi_model_chatbot_with_gradio_ui.lib.history import ChatHistory, content_to_text
 from multi_model_chatbot_with_gradio_ui.lib.constants import (
     ANTHROPIC_MODEL,
     MAX_TOKENS,
@@ -55,11 +55,14 @@ def _anthropic_messages(history: list[ChatHistory], user_input: str) -> Iterable
     """
     updated_history: Iterable[MessageParam] = []
     for turn in history:
+        text = content_to_text(turn["content"])
+        if not text.strip():
+            continue
         match turn["role"]:
             case "user":
-                updated_history.append({"role": "user", "content": turn["content"].get("text", "")})
+                updated_history.append({"role": "user", "content": text})
             case "assistant":
-                updated_history.append({"role": "assistant", "content": turn["content"].get("text", "")})
+                updated_history.append({"role": "assistant", "content": text})
             case _:
                 pass
         
