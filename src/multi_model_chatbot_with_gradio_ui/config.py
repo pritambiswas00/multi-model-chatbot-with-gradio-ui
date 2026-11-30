@@ -5,7 +5,7 @@ directory, and are validated with pydantic. ``load_config`` reports problems
 as an ``Error`` value instead of raising.
 """
 from expression import Error, Ok, Result
-from pydantic import Field, ValidationError, SecretStr
+from pydantic import Field, ValidationError, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,9 +17,27 @@ class Config(BaseSettings):
         gemini_api_key: Read from ``GEMINI_API_KEY``; must start with ``AQ``.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_file_encoding="utf-8")
-    anthropic_api_key: SecretStr = Field(description="API key for Anthropic", pattern=r"^sk-ant.*$")
-    gemini_api_key: SecretStr = Field(description="API key for Gemini", pattern=r"^AQ.*$")
+    model_config = SettingsConfigDict(
+        env_file=".env", extra="ignore", env_file_encoding="utf-8", hide_input_in_errors=True
+    )
+    anthropic_api_key: SecretStr = Field(description="API key for Anthropic")
+    gemini_api_key: SecretStr = Field(description="API key for Gemini")
+
+    @field_validator("anthropic_api_key")
+    @classmethod
+    def _check_anthropic_prefix(cls, key: SecretStr) -> SecretStr:
+        """Reject keys that don't start with ``sk-ant``."""
+        if not key.get_secret_value().startswith("sk-ant"):
+            raise ValueError("must start with 'sk-ant'")
+        return key
+
+    @field_validator("gemini_api_key")
+    @classmethod
+    def _check_gemini_prefix(cls, key: SecretStr) -> SecretStr:
+        """Reject keys that don't start with ``AQ``."""
+        if not key.get_secret_value().startswith("AQ"):
+            raise ValueError("must start with 'AQ'")
+        return key
 
 
 def load_config() -> Result[Config, str]:

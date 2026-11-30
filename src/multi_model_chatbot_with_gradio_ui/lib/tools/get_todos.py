@@ -5,7 +5,7 @@ from expression.core import option
 import requests
 from pydantic import BaseModel, Field
 
-from multi_model_chatbot_with_gradio_ui.lib.tools.tool_registry import Tool, ToolRegistry
+from multi_model_chatbot_with_gradio_ui.lib.tools.tool_registry import Tool
 
 class TodoModel(BaseModel):
     """Represent a todo item returned by the data source."""
@@ -27,20 +27,23 @@ class GetTodosArgs(BaseModel):
 
 def get_todos() -> Result[List[TodoModel], str]:
     """Get todos from the data source"""
-    response = requests.get("https://jsonplaceholder.typicode.com/todos", timeout=5000)
+    try:
+        response = requests.get("https://jsonplaceholder.typicode.com/todos", timeout=5)
+    except requests.RequestException as e:
+        return Error(f"Failed to fetch todos: {e}")
     if response.status_code == 200:
         todos = [TodoModel(**todo) for todo in response.json()]
         return Ok(todos)
     return Error("Failed to fetch todos")
 
 def get_todos_handler(args: GetTodosArgs) -> str:
-    match get_todos():
-            case Ok(todos):
-                if args.completed_option.is_some():
-                    todos = [t for t in todos if t.completed == args.completed]
-                return "\n".join([f"{t.id}: {t.title} (Completed: {t.completed})" for t in todos])
-            case Error(msg):
-                return f"Error: {msg}"
+        match get_todos():
+                case Ok(todos):
+                    if args.completed_option.is_some():
+                        todos = [t for t in todos if t.completed == args.completed]
+                    return "\n".join([f"{t.id}: {t.title} (Completed: {t.completed})" for t in todos[: args.limit]])
+                case Error(msg):
+                    return f"Error: {msg}"
             
 todos_tool = Tool(
     name="get_todos",
@@ -48,6 +51,3 @@ todos_tool = Tool(
     args_model=GetTodosArgs,
     handler=get_todos_handler
 )
-
-registry = ToolRegistry(todos_tool)
-registry.anthropic_tools()

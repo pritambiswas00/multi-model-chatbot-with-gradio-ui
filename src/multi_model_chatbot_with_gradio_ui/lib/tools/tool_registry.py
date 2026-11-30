@@ -12,7 +12,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Literal, NotRequired, Protocol, TypedDict
 
+from anthropic.types import ToolParam
 from expression import Error, Ok, Result
+from google.genai.interactions import ToolParam as GeminiToolParam
 from pydantic import BaseModel, ConfigDict, JsonValue, TypeAdapter, ValidationError, with_config
 
 # ------------------------------------------------------------ Schema types
@@ -43,6 +45,7 @@ class ObjectSchema(TypedDict):
     """The top-level parameters schema. Every provider wants an object here."""
 
     type: Literal["object"]
+    description: NotRequired[str]  # from the args model's docstring
     properties: dict[str, PropertySchema]
     required: NotRequired[list[str]]
 
@@ -55,21 +58,11 @@ class ToolDescription(TypedDict):
     parameters: ObjectSchema
 
 
-class AnthropicToolSpec(TypedDict):
-    """Shape for Anthropic's ``tools=[...]``."""
+AnthropicToolSpec = ToolParam
+"""Shape for Anthropic's ``tools=[...]``: the SDK's own type, so it type-checks at the call."""
 
-    name: str
-    description: str
-    input_schema: ObjectSchema
-
-
-class GeminiToolSpec(TypedDict):
-    """Shape for a Gemini function declaration."""
-
-    type: Literal["function"]
-    name: str
-    description: str
-    parameters: ObjectSchema
+GeminiToolSpec = GeminiToolParam
+"""Shape for a Gemini function declaration: the SDK's own tool type."""
 
 
 _object_schema_adapter: TypeAdapter[ObjectSchema] = TypeAdapter(ObjectSchema)
@@ -148,7 +141,8 @@ class Tool[Args: BaseModel]:
     def to_anthropic(self) -> AnthropicToolSpec:
         """Return the tool in Anthropic's expected format."""
         d = self.describe()
-        return {"name": d["name"], "description": d["description"], "input_schema": d["parameters"]}
+        input_schema: dict[str, object] = {**d["parameters"]}
+        return {"name": d["name"], "description": d["description"], "input_schema": input_schema}
 
     def to_gemini(self) -> GeminiToolSpec:
         """Return the tool in Gemini's expected format."""
